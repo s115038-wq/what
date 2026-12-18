@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>除草抓蟲小遊戲</title>
+    <style>
+        /* 基礎重置與字體設定 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            color: #2e3b2f;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            padding: 12px;
+        }
+
+        /* 遊戲主容器 */
+        #game-wrapper {
+            width: 100%;
+            max-width: 920px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+        }
+
+        /* 頂部 HUD 資訊列 */
+        #hud {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-radius: 18px;
+            padding: 12px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            box-shadow: 0 8px 20px rgba(46, 125, 50, 0.12);
+            border: 2px solid #a5d6a7;
+            position: relative;
+            z-index: 10;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 0.98rem;
+            background: #f1f8e9;
+            padding: 6px 12px;
+            border-radius: 12px;
+            border: 1px solid #dcedc8;
+            color: #33691e;
+        }
+
+        .hud-item .icon {
+            font-size: 1.1rem;
+        }
+
+        /* 倒數計時器樣式與警告閃爍 */
+        #timer-box {
+            background: #fff8e1;
+            border-color: #ffe082;
+            color: #f57f17;
+            min-width: 96px;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        #timer-box.danger {
+            background: #ffebee;
+            border-color: #ef9a9a;
+            color: #d32f2f;
+            animation: pulseDanger 0.6s infinite alternate;
+        }
+
+        /* 失誤計數警告樣式 */
+        #miss-box {
+            transition: all 0.2s ease;
+        }
+
+        #miss-box.warn-orange {
+            background: #fff3e0;
+            border-color: #ffb74d;
+            color: #e65100;
+        }
+
+        #miss-box.warn-red {
+            background: #ffebee;
+            border-color: #ef9a9a;
+            color: #c62828;
+            animation: pulseDanger 0.6s infinite alternate;
+        }
+
+        @keyframes pulseDanger {
+            from { transform: scale(1); box-shadow: 0 0 0 rgba(211, 47, 47, 0); }
+            to { transform: scale(1.06); box-shadow: 0 0 12px rgba(211, 47, 47, 0.45); }
+        }
+
+        /* 音效開關按鈕 */
+        #sound-btn {
+            background: #ffffff;
+            border: 2px solid #81c784;
+            color: #2e7d32;
+            border-radius: 12px;
+            padding: 6px 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            box-shadow: 0 3px 0 #81c784;
+            pointer-events: auto;
+        }
+
+        #sound-btn:hover {
+            background: #f1f8e9;
+            transform: translateY(-1px);
+        }
+
+        #sound-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #81c784;
+        }
+
+        #sound-btn.muted {
+            border-color: #bdbdbd;
+            color: #757575;
+            box-shadow: 0 3px 0 #bdbdbd;
+        }
+
+        /* 畫布外框 */
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            max-height: 68vh;
+            background: #d7ccc8;
+            border-radius: 22px;
+            overflow: hidden;
+            box-shadow: 0 14px 32px rgba(46, 125, 50, 0.18), inset 0 0 0 4px #8d6e63;
+            border: 4px solid #ffffff;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 彈窗覆蓋層：明確設定高 z-index 與 pointer-events 確保按鈕絕對可點擊 */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(27, 46, 28, 0.68);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+            pointer-events: auto;
+            opacity: 1;
+            transition: opacity 0.2s ease;
+        }
+
+        .overlay.hidden {
+            display: none;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 26px 30px;
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+            border: 3px solid #a5d6a7;
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            z-index: 101;
+            pointer-events: auto;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.88); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h1, .modal h2 {
+            color: #2e7d32;
+            margin-bottom: 12px;
+            font-size: 1.7rem;
+        }
+
+        .modal.lose-modal {
+            border-color: #ef9a9a;
+        }
+
+        .modal.lose-modal h2 {
+            color: #c62828;
+        }
+
+        .modal p {
+            color: #4e5d50;
+            font-size: 0.98rem;
+            line-height: 1.55;
+            margin-bottom: 16px;
+        }
+
+        .instructions {
+            background: #f1f8e9;
+            border-radius: 14px;
+            padding: 14px 16px;
+            text-align: left;
+            margin-bottom: 20px;
+            border: 1px solid #dcedc8;
+            font-size: 0.92rem;
+            color: #33691e;
+        }
+
+        .instructions li {
+            list-style: none;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .instructions li:last-child {
+            margin-bottom: 0;
+        }
+
+        .stats-box {
+            background: #f9fbe7;
+            border: 1px solid #e6ee9c;
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 20px;
+            font-weight: 700;
+            color: #558b2f;
+            font-size: 0.96rem;
+            line-height: 1.55;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .game-btn {
+            background: linear-gradient(180deg, #66bb6a 0%, #43a047 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            padding: 12px 28px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #2e7d32, 0 8px 16px rgba(46, 125, 50, 0.25);
+            transition: all 0.15s ease;
+            pointer-events: auto;
+        }
+
+        .game-btn:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #2e7d32;
+        }
+
+        .game-btn.secondary {
+            background: linear-gradient(180deg, #90a4ae 0%, #607d8b 100%);
+            box-shadow: 0 5px 0 #455a64, 0 8px 16px rgba(69, 90, 100, 0.2);
+        }
+
+        .game-btn.secondary:active {
+            box-shadow: 0 2px 0 #455a64;
+        }
+
+        /* 行動裝置虛擬方向鍵（僅在小螢幕或觸控裝置顯示） */
+        #mobile-controls {
+            display: none;
+            grid-template-columns: repeat(3, 56px);
+            grid-template-rows: repeat(2, 56px);
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid #81c784;
+            border-radius: 14px;
+            font-size: 1.35rem;
+            color: #2e7d32;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 #66bb6a;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        .dpad-btn:active, .dpad-btn.active {
+            background: #c8e6c9;
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #66bb6a;
+        }
+
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+
+        /* 底部提示文字 */
+        #footer-tip {
+            font-size: 0.88rem;
+            color: #4e6b4f;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            #hud {
+                padding: 10px 12px;
+                gap: 8px;
+            }
+            .hud-item {
+                font-size: 0.86rem;
+                padding: 5px 9px;
+            }
+            #canvas-container {
+                aspect-ratio: 4 / 3;
+                max-height: 55vh;
+            }
+            #mobile-controls {
+                display: grid;
+            }
+            #footer-tip {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- 頂部 HUD -->
+    <header id="hud">
+        <div class="hud-group">
+            <div class="hud-item">
+                <span class="icon">🏡</span>
+                <span>第 <span id="hud-level">1</span> 關</span>
+            </div>
+            <div class="hud-item" id="timer-box">
+                <span class="icon">⏱️</span>
+                <span><span id="hud-time">40.0</span> 秒</span>
+            </div>
+            <div class="hud-item">
+                <span class="icon">🌿</span>
+                <span>除草 <span id="hud-grass">0</span>%</span>
+            </div>
+            <div class="hud-item">
+                <span class="icon">🐞</span>
+                <span>抓蟲 <span id="hud-bugs">0</span> / <span id="hud-bug-target">7</span></span>
+            </div>
+            <div class="hud-item" id="miss-box">
+                <span class="icon">❌</span>
+                <span>失誤 <span id="hud-misses">0</span> / 6</span>
+            </div>
+        </div>
+        <button id="sound-btn" type="button" aria-label="切換音效">
+            <span id="sound-icon">🔊</span>
+            <span id="sound-text">音效開</span>
+        </button>
+    </header>
+
+    <!-- 遊戲畫布與彈窗容器 -->
+    <main id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 開始畫面彈窗 -->
+        <div id="start-overlay" class="overlay">
+            <div class="modal">
+                <h1>🌿 除草抓蟲小遊戲 🐞</h1>
+                <p>在 40 秒內閃避庭院障礙物，把草全部修剪整齊，並抓滿該關目標的小蟲吧！</p>
+                <ul class="instructions">
+                    <li><span>⌨️</span><span><strong>方向鍵 / WASD</strong>：移動割草機修剪深綠色草叢，避開中間的石頭與樹樁。</span></li>
+                    <li><span>🖱️</span><span><strong>滑鼠點擊</strong>：點擊在草地上爬行的小蟲捕獲；每關蟲數 <strong>+3 隻</strong>、體型 <strong>×0.9</strong> 且速度加快！</span></li>
+                    <li><span>⚠️</span><span><strong>失誤限制</strong>：點空計為一次失誤，<strong>失誤不能超過 6 次</strong>（第 7 次立即失敗）。</span></li>
+                    <li><span>🏆</span><span><strong>過關條件</strong>：40 秒內除草 <strong>100%</strong> 且抓滿目標蟲數，每關草地與障礙物都會增加！</span></li>
+                </ul>
+                <div class="btn-row">
+                    <button id="start-btn" class="game-btn" type="button">開始遊戲</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 過關彈窗 -->
+        <div id="win-overlay" class="overlay hidden">
+            <div class="modal">
+                <h2>🎉 恭喜過關！</h2>
+                <p id="win-desc">庭院變得超級整齊，小蟲也都抓到了！</p>
+                <div class="stats-box" id="win-stats">
+                    剩餘時間：12.5 秒
+                </div>
+                <div class="btn-row">
+                    <button id="next-level-btn" class="game-btn" type="button">進入下一關 ➔</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 失敗彈窗 -->
+        <div id="lose-overlay" class="overlay hidden">
+            <div class="modal lose-modal">
+                <h2 id="lose-title">⏰ 時間到！</h2>
+                <p id="lose-reason">差一點點就完成了，再試一次吧！</p>
+                <div class="stats-box" id="lose-stats" style="background:#ffebee; border-color:#ffcdd2; color:#c62828;">
+                    除草進度：85% ｜ 抓蟲：5 / 7 ｜ 失誤：0 / 6
+                </div>
+                <div class="btn-row">
+                    <button id="retry-btn" class="game-btn" type="button">重新挑戰</button>
+                    <button id="restart-btn" class="game-btn secondary" type="button">從第 1 關開始</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 行動裝置虛擬方向鍵 -->
+    <div id="mobile-controls" aria-label="方向控制">
+        <button id="btn-up" class="dpad-btn" type="button">▲</button>
+        <button id="btn-left" class="dpad-btn" type="button">◀</button>
+        <button id="btn-down" class="dpad-btn" type="button">▼</button>
+        <button id="btn-right" class="dpad-btn" type="button">▶</button>
+    </div>
+
+    <div id="footer-tip">操作提示：使用 方向鍵 / WASD 移動割草機，滑鼠左鍵點擊小蟲捕獲！</div>
+</div>
+
+<script>
+/**
+ * 除草抓蟲小遊戲 (Lawn Mowing & Bug Catching)
+ * 單檔完整可執行版本：HTML5 Canvas + Web Audio API
+ */
+window.addEventListener('load', () => {
+    // ==========================================
+    // 1. 音效管理器 (Web Audio API，完整 try-catch 防呆)
+    // ==========================================
+    class SoundManager {
+        constructor() {
+            this.enabled = true;
+            this.ctx = null;
+            this.lastMowSoundTime = 0;
+            this.lastBumpSoundTime = 0;
+        }
+
+        init() {
+            if (!this.enabled) return;
+            try {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            } catch (err) {
+                // 忽略瀏覽器音效權限錯誤
+            }
+        }
+
+        toggle() {
+            this.enabled = !this.enabled;
+            if (this.enabled) this.init();
+            return this.enabled;
+        }
+
+        // 割草沙沙聲
+        playMow() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                if (now - this.lastMowSoundTime < 0.06) return;
+                this.lastMowSoundTime = now;
+
+                const bufferSize = Math.floor(this.ctx.sampleRate * 0.05);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1100 + Math.random() * 450;
+                filter.Q.value = 1.4;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.05);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            } catch (err) {}
+        }
+
+        // 抓到小蟲清脆音效
+        playCatchBug() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(1040, now + 0.11);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.008, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } catch (err) {}
+        }
+
+        // 抓蟲點空失誤音效
+        playMiss() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.exponentialRampToValueAtTime(115, now + 0.15);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.008, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.16);
+            } catch (err) {}
+        }
+
+        // 撞擊障礙物的低沉悶響
+        playBump() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                if (now - this.lastBumpSoundTime < 0.18) return;
+                this.lastBumpSoundTime = now;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(115, now);
+                osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } catch (err) {}
+        }
+
+        // 過關歡樂音效
+        playWin() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = now + idx * 0.09;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.2, start);
+                    gain.gain.exponentialRampToValueAtTime(0.008, start + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.26);
+                });
+            } catch (err) {}
+        }
+
+        // 失敗音效
+        playLose() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const notes = [330, 277.18, 220];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const start = now + idx * 0.14;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.14, start);
+                    gain.gain.exponentialRampToValueAtTime(0.008, start + 0.24);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.25);
+                });
+            } catch (err) {}
+        }
+    }
+
+    const sound = new SoundManager();
+
+    // ==========================================
+    // 2. DOM 元素與遊戲狀態定義
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvas-container');
+
+    const hudLevel = document.getElementById('hud-level');
+    const hudTime = document.getElementById('hud-time');
+    const hudGrass = document.getElementById('hud-grass');
+    const hudBugs = document.getElementById('hud-bugs');
+    const hudBugTarget = document.getElementById('hud-bug-target');
+    const hudMisses = document.getElementById('hud-misses');
+    const timerBox = document.getElementById('timer-box');
+    const missBox = document.getElementById('miss-box');
+
+    const soundBtn = document.getElementById('sound-btn');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundText = document.getElementById('sound-text');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const winOverlay = document.getElementById('win-overlay');
+    const loseOverlay = document.getElementById('lose-overlay');
+
+    const winDesc = document.getElementById('win-desc');
+    const winStats = document.getElementById('win-stats');
+    const loseTitle = document.getElementById('lose-title');
+    const loseReason = document.getElementById('lose-reason');
+    const loseStats = document.getElementById('lose-stats');
+
+    const startBtn = document.getElementById('start-btn');
+    const nextLevelBtn = document.getElementById('next-level-btn');
+    const retryBtn = document.getElementById('retry-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    // 遊戲常數與關卡公式
+    const TIME_LIMIT = 40.0;
+    const MAX_MISSES = 6;
+
+    function getLevelDimensions(level) {
+        const cols = Math.min(22, 8 + (level - 1) * 2);
+        const rows = Math.min(14, 6 + (level - 1) * 1);
+        return { cols, rows };
+    }
+
+    function getBugTarget(level) {
+        return 7 + (level - 1) * 3;
+    }
+
+    function getBugScale(level) {
+        return Math.pow(0.9, level - 1);
+    }
+
+    function getBugSpeedMult(level) {
+        return Math.pow(1.18, level - 1);
+    }
+
+    function getObstacleCount(level, cols, rows) {
+        const maxObs = Math.floor(cols * rows * 0.15);
+        return Math.min(maxObs, 2 + (level - 1));
+    }
+
+    // 遊戲狀態物件
+    const game = {
+        state: 'START', // 'START', 'PLAYING', 'WIN', 'LOSE'
+        level: 1,
+        timeLeft: TIME_LIMIT,
+        cols: 8,
+        rows: 6,
+        tileSize: 50,
+        offsetX: 0,
+        offsetY: 0,
+        grid: [],
+        obstacleGrid: [],
+        obstacles: [],
+        totalTiles: 0,
+        mowedTiles: 0,
+        bugsCaught: 0,
+        bugTarget: 7,
+        misses: 0,
+        bugSpawnTimer: 0,
+        shakeTime: 0,
+        elapsed: 0,
+        player: {
+            x: 0,
+            y: 0,
+            angle: -Math.PI / 2,
+            speed: 220,
+            radius: 18
+        },
+        keys: {
+            up: false,
+            down: false,
+            left: false,
+            right: false
+        },
+        mouse: {
+            x: -999,
+            y: -999,
+            hoverBug: null
+        },
+        bugs: [],
+        particles: [],
+        floatingTexts: [],
+        missEffects: []
+    };
+
+    // ==========================================
+    // 3. 畫布尺寸自適應與關卡初始化
+    // ==========================================
+    function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(300, Math.floor(rect.width));
+        const h = Math.max(220, Math.floor(rect.height));
+
+        // 紀錄舊比例以便重新定位割草機與小蟲
+        const prevTile = game.tileSize;
+        const prevOffX = game.offsetX;
+        const prevOffY = game.offsetY;
+
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const pad = 22;
+        const availW = Math.max(100, w - pad * 2);
+        const availH = Math.max(100, h - pad * 2);
+
+        game.tileSize = Math.floor(Math.min(availW / game.cols, availH / game.rows));
+        const fieldW = game.cols * game.tileSize;
+        const fieldH = game.rows * game.tileSize;
+        game.offsetX = Math.floor((w - fieldW) / 2);
+        game.offsetY = Math.floor((h - fieldH) / 2);
+
+        // 依據格子大小調整割草機尺寸與速度
+        game.player.radius = Math.max(10, game.tileSize * 0.36);
+        game.player.speed = Math.max(165, game.tileSize * 4.4);
+
+        // 若遊戲進行中調整視窗，按比例保留位置
+        if (prevTile > 0 && game.grid.length > 0) {
+            const relPX = (game.player.x - prevOffX) / prevTile;
+            const relPY = (game.player.y - prevOffY) / prevTile;
+            if (isFinite(relPX) && isFinite(relPY)) {
+                game.player.x = game.offsetX + relPX * game.tileSize;
+                game.player.y = game.offsetY + relPY * game.tileSize;
+            }
+            for (const bug of game.bugs) {
+                const relBX = (bug.x - prevOffX) / prevTile;
+                const relBY = (bug.y - prevOffY) / prevTile;
+                if (isFinite(relBX) && isFinite(relBY)) {
+                    bug.x = game.offsetX + relBX * game.tileSize;
+                    bug.y = game.offsetY + relBY * game.tileSize;
+                }
+            }
+        }
+    }
+
+    function initLevel(level) {
+        game.level = level;
+        const dims = getLevelDimensions(level);
+        game.cols = dims.cols;
+        game.rows = dims.rows;
+        game.mowedTiles = 0;
+        game.bugsCaught = 0;
+        game.bugTarget = getBugTarget(level);
+        game.misses = 0;
+        game.timeLeft = TIME_LIMIT;
+        game.bugs = [];
+        game.particles = [];
+        game.floatingTexts = [];
+        game.missEffects = [];
+        game.obstacles = [];
+        game.shakeTime = 0;
+        game.bugSpawnTimer = 0.4;
+        game.mouse.hoverBug = null;
+
+        // 重置方向鍵狀態
+        game.keys.up = false;
+        game.keys.down = false;
+        game.keys.left = false;
+        game.keys.right = false;
+
+        // 建立草地與障礙物網格
+        game.grid = [];
+        game.obstacleGrid = [];
+        for (let r = 0; r < game.rows; r++) {
+            const row = [];
+            const obsRow = [];
+            for (let c = 0; c < game.cols; c++) {
+                row.push(false);
+                obsRow.push(null);
+            }
+            game.grid.push(row);
+            game.obstacleGrid.push(obsRow);
+        }
+
+        // 割草機初始位於草地正中央
+        const startCol = Math.floor(game.cols / 2);
+        const startRow = Math.floor(game.rows / 2);
+
+        // 生成中間草地障礙物（含 BFS 連通性檢查，確保 100% 無死角）
+        generateObstacles(startRow, startCol);
+
+        // 總除草格數扣除障礙物格
+        game.totalTiles = game.cols * game.rows - game.obstacles.length;
+
+        resizeCanvas();
+
+        game.player.x = game.offsetX + (startCol + 0.5) * game.tileSize;
+        game.player.y = game.offsetY + (startRow + 0.5) * game.tileSize;
+        game.player.angle = -Math.PI / 2;
+        mowTile(startRow, startCol, false);
+
+        // 開局先生成 4 隻小蟲，確保 40 秒內有足夠蟲子可抓
+        for (let i = 0; i < 4; i++) {
+            spawnBug();
+        }
+
+        updateHUD();
+    }
+
+    // ==========================================
+    // 3.5 中間草地障礙物生成與 BFS 連通性檢查
+    // ==========================================
+    function isGridConnected(startRow, startCol) {
+        let reachableCount = 0;
+        let totalWalkable = 0;
+        const visited = Array.from({ length: game.rows }, () => Array(game.cols).fill(false));
+
+        for (let r = 0; r < game.rows; r++) {
+            for (let c = 0; c < game.cols; c++) {
+                if (!game.obstacleGrid[r][c]) totalWalkable++;
+            }
+        }
+
+        const queue = [[startRow, startCol]];
+        visited[startRow][startCol] = true;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+        while (queue.length > 0) {
+            const [cr, cc] = queue.shift();
+            reachableCount++;
+            for (const [dr, dc] of dirs) {
+                const nr = cr + dr;
+                const nc = cc + dc;
+                if (
+                    nr >= 0 && nr < game.rows &&
+                    nc >= 0 && nc < game.cols &&
+                    !visited[nr][nc] &&
+                    !game.obstacleGrid[nr][nc]
+                ) {
+                    visited[nr][nc] = true;
+                    queue.push([nr, nc]);
+                }
+            }
+        }
+
+        return reachableCount === totalWalkable;
+    }
+
+    function generateObstacles(startRow, startCol) {
+        const targetCount = getObstacleCount(game.level, game.cols, game.rows);
+        const centerCandidates = [];
+        const outerCandidates = [];
+
+        for (let r = 0; r < game.rows; r++) {
+            for (let c = 0; c < game.cols; c++) {
+                if (r === startRow && c === startCol) continue;
+                const isCenter = r >= 1 && r <= game.rows - 2 && c >= 1 && c <= game.cols - 2;
+                if (isCenter) {
+                    centerCandidates.push({ r, c });
+                } else {
+                    outerCandidates.push({ r, c });
+                }
+            }
+        }
+
+        // 洗牌工具
+        const shuffle = (arr) => {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        };
+        shuffle(centerCandidates);
+        shuffle(outerCandidates);
+
+        const candidates = centerCandidates.concat(outerCandidates);
+        let placed = 0;
+
+        for (const { r, c } of candidates) {
+            if (placed >= targetCount) break;
+            const obs = {
+                r,
+                c,
+                type: Math.random() < 0.55 ? 'rock' : 'stump',
+                seed: Math.random()
+            };
+            game.obstacleGrid[r][c] = obs;
+            if (isGridConnected(startRow, startCol)) {
+                game.obstacles.push(obs);
+                placed++;
+            } else {
+                // 若造成死角則撤回
+                game.obstacleGrid[r][c] = null;
+            }
+        }
+    }
+
+    // ==========================================
+    // 4. 遊戲核心邏輯（除草、生成昆蟲、碰撞、勝敗判定）
+    // ==========================================
+    function isPointInObstacle(x, y, margin = 0) {
+        const ts = game.tileSize;
+        for (const obs of game.obstacles) {
+            const ox = game.offsetX + obs.c * ts;
+            const oy = game.offsetY + obs.r * ts;
+            if (
+                x >= ox - margin &&
+                x <= ox + ts + margin &&
+                y >= oy - margin &&
+                y <= oy + ts + margin
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function resolveCircleObstacleCollision(entity, radius) {
+        const ts = game.tileSize;
+        let hit = false;
+        const inset = ts * 0.08;
+
+        for (const obs of game.obstacles) {
+            const left = game.offsetX + obs.c * ts + inset;
+            const right = game.offsetX + (obs.c + 1) * ts - inset;
+            const top = game.offsetY + obs.r * ts + inset;
+            const bottom = game.offsetY + (obs.r + 1) * ts - inset;
+
+            const closestX = Math.max(left, Math.min(entity.x, right));
+            const closestY = Math.max(top, Math.min(entity.y, bottom));
+            const dx = entity.x - closestX;
+            const dy = entity.y - closestY;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < radius * radius) {
+                hit = true;
+                const dist = Math.sqrt(distSq);
+                if (dist > 0.0001) {
+                    const overlap = radius - dist;
+                    entity.x += (dx / dist) * overlap;
+                    entity.y += (dy / dist) * overlap;
+                } else {
+                    // 圓心剛好在矩形內時往最近邊界推出
+                    const cx = (left + right) / 2;
+                    const cy = (top + bottom) / 2;
+                    if (Math.abs(entity.x - cx) > Math.abs(entity.y - cy)) {
+                        entity.x = entity.x < cx ? left - radius : right + radius;
+                    } else {
+                        entity.y = entity.y < cy ? top - radius : bottom + radius;
+                    }
+                }
+            }
+        }
+        return hit;
+    }
+
+    function mowTile(r, c, withEffects = true) {
+        if (r < 0 || r >= game.rows || c < 0 || c >= game.cols) return;
+        if (game.obstacleGrid[r] && game.obstacleGrid[r][c]) return;
+        if (!game.grid[r][c]) {
+            game.grid[r][c] = true;
+            game.mowedTiles++;
+            if (withEffects) {
+                sound.playMow();
+                const cx = game.offsetX + (c + 0.5) * game.tileSize;
+                const cy = game.offsetY + (r + 0.5) * game.tileSize;
+                spawnGrassParticles(cx, cy);
+            }
+            updateHUD();
+            checkWinCondition();
+        }
+    }
+
+    function spawnGrassParticles(x, y) {
+        const colors = ['#43a047', '#66bb6a', '#81c784', '#aed581'];
+        for (let i = 0; i < 6; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 35 + Math.random() * 65;
+            game.particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 15,
+                size: 3 + Math.random() * 3.5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 0.35 + Math.random() * 0.25,
+                maxLife: 0.6,
+                shape: 'leaf'
+            });
+        }
+    }
+
+    function spawnCatchParticles(x, y, baseColor) {
+        const colors = ['#ffd54f', '#fff176', '#ffffff', baseColor];
+        for (let i = 0; i < 14; i++) {
+            const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.2;
+            const speed = 55 + Math.random() * 90;
+            game.particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                size: 3.5 + Math.random() * 3.5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 0.45 + Math.random() * 0.25,
+                maxLife: 0.7,
+                shape: 'circle'
+            });
+        }
+    }
+
+    function addFloatingText(x, y, text, color) {
+        game.floatingTexts.push({
+            x,
+            y,
+            text,
+            color,
+            life: 0.85,
+            maxLife: 0.85
+        });
+    }
+
+    function spawnBug() {
+        const fieldW = game.cols * game.tileSize;
+        const fieldH = game.rows * game.tileSize;
+        const margin = Math.max(16, game.tileSize * 0.4);
+        const scale = getBugScale(game.level);
+        const speedMult = getBugSpeedMult(game.level);
+        const baseRadius = Math.max(12, Math.min(18, game.tileSize * 0.34));
+        const bugRadius = Math.max(5, baseRadius * scale);
+
+        // 尋找不與障礙物重疊的出生點
+        let x = game.offsetX + margin + Math.random() * Math.max(10, fieldW - margin * 2);
+        let y = game.offsetY + margin + Math.random() * Math.max(10, fieldH - margin * 2);
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const tx = game.offsetX + margin + Math.random() * Math.max(10, fieldW - margin * 2);
+            const ty = game.offsetY + margin + Math.random() * Math.max(10, fieldH - margin * 2);
+            if (!isPointInObstacle(tx, ty, bugRadius + 4)) {
+                x = tx;
+                y = ty;
+                break;
+            }
+        }
+
+        const angle = Math.random() * Math.PI * 2;
+
+        // 原本的小蟲種類：紅瓢蟲、金龜子、藍甲蟲
+        const roll = Math.random();
+        let bugType = 'ladybug';
+        let bugColor = '#e53935';
+        if (roll >= 0.45 && roll < 0.8) {
+            bugType = 'beetle';
+            bugColor = '#ffb300';
+        } else if (roll >= 0.8) {
+            bugType = 'blue';
+            bugColor = '#1e88e5';
+        }
+
+        game.bugs.push({
+            x,
+            y,
+            angle,
+            speed: (62 + Math.random() * 38) * speedMult,
+            radius: bugRadius,
+            turnTimer: 0.5 + Math.random() * 1.1,
+            wigglePhase: Math.random() * Math.PI * 2,
+            type: bugType,
+            color: bugColor
+        });
+    }
+
+    function updateHUD() {
+        const grassPercent = game.totalTiles > 0
+            ? Math.min(100, Math.floor((game.mowedTiles / game.totalTiles) * 100))
+            : 0;
+
+        hudLevel.textContent = String(game.level);
+        hudTime.textContent = Math.max(0, game.timeLeft).toFixed(1);
+        hudGrass.textContent = String(grassPercent);
+        hudBugs.textContent = String(game.bugsCaught);
+        hudBugTarget.textContent = String(game.bugTarget);
+        hudMisses.textContent = String(game.misses);
+
+        // 剩餘時間 <= 10 秒警告閃爍
+        if (game.timeLeft <= 10 && game.state === 'PLAYING') {
+            timerBox.classList.add('danger');
+        } else {
+            timerBox.classList.remove('danger');
+        }
+
+        // 失誤次數警告樣式（5 次橘色、6 次紅色閃爍）
+        missBox.classList.remove('warn-orange', 'warn-red');
+        if (game.misses >= MAX_MISSES) {
+            missBox.classList.add('warn-red');
+        } else if (game.misses === MAX_MISSES - 1) {
+            missBox.classList.add('warn-orange');
+        }
+    }
+
+    function checkWinCondition() {
+        if (game.state !== 'PLAYING') return;
+        if (game.mowedTiles >= game.totalTiles && game.bugsCaught >= game.bugTarget) {
+            triggerWin();
+        }
+    }
+
+    function triggerWin() {
+        game.state = 'WIN';
+        sound.playWin();
+        updateHUD();
+
+        const nextLevel = game.level + 1;
+        const nextDims = getLevelDimensions(nextLevel);
+        const nextBugTarget = getBugTarget(nextLevel);
+        const nextScalePct = Math.round(getBugScale(nextLevel) * 100);
+        const nextSpeedPct = Math.round(getBugSpeedMult(nextLevel) * 100);
+        const nextObs = getObstacleCount(nextLevel, nextDims.cols, nextDims.rows);
+
+        winDesc.textContent = `第 ${game.level} 關完成！草地修剪 100%，並成功抓滿 ${game.bugTarget} 隻小蟲！`;
+        winStats.innerHTML =
+            `剩餘時間：${game.timeLeft.toFixed(1)} 秒 ｜ 抓蟲失誤：${game.misses} / ${MAX_MISSES}<br>` +
+            `下一關預告：草地 ${nextDims.cols}×${nextDims.rows}、目標 ${nextBugTarget} 隻蟲（體型 ${nextScalePct}%、速度 ${nextSpeedPct}%）、障礙物 ${nextObs} 個`;
+        winOverlay.classList.remove('hidden');
+    }
+
+    function triggerLose(reasonType) {
+        game.state = 'LOSE';
+        sound.playLose();
+        updateHUD();
+
+        const grassPercent = game.totalTiles > 0
+            ? Math.floor((game.mowedTiles / game.totalTiles) * 100)
+            : 0;
+
+        if (reasonType === 'MISS') {
+            loseTitle.textContent = '❌ 抓蟲失誤過多！';
+            loseReason.textContent = `抓蟲失誤超過 ${MAX_MISSES} 次，小蟲都嚇跑啦！請看準再點擊。`;
+        } else {
+            loseTitle.textContent = '⏰ 時間到！';
+            if (game.mowedTiles < game.totalTiles && game.bugsCaught < game.bugTarget) {
+                loseReason.textContent = '草還沒除完，小蟲也還沒抓滿，再挑戰一次吧！';
+            } else if (game.mowedTiles < game.totalTiles) {
+                loseReason.textContent = '小蟲都抓滿了，只差一點草地還沒除完！';
+            } else {
+                loseReason.textContent = '草地已經修剪 100%，但還差幾隻小蟲沒抓到！';
+            }
+        }
+
+        loseStats.textContent = `除草進度：${grassPercent}% ｜ 抓蟲：${game.bugsCaught} / ${game.bugTarget} ｜ 失誤：${game.misses} / ${MAX_MISSES}`;
+        loseOverlay.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 5. 每幀更新邏輯 (Update)
+    // ==========================================
+    function update(dt) {
+        game.elapsed += dt;
+
+        // 畫面震動衰減
+        if (game.shakeTime > 0) {
+            game.shakeTime = Math.max(0, game.shakeTime - dt);
+        }
+
+        // 更新粒子特效
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+            const p = game.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 120 * dt;
+            p.life -= dt;
+            if (p.life <= 0) game.particles.splice(i, 1);
+        }
+
+        // 更新浮動文字
+        for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = game.floatingTexts[i];
+            ft.y -= 38 * dt;
+            ft.life -= dt;
+            if (ft.life <= 0) game.floatingTexts.splice(i, 1);
+        }
+
+        // 更新點空失誤特效
+        for (let i = game.missEffects.length - 1; i >= 0; i--) {
+            const me = game.missEffects[i];
+            me.life -= dt;
+            if (me.life <= 0) game.missEffects.splice(i, 1);
+        }
+
+        if (game.state !== 'PLAYING') return;
+
+        // 倒數計時
+        game.timeLeft -= dt;
+        if (game.timeLeft <= 0) {
+            game.timeLeft = 0;
+            triggerLose('TIME');
+            return;
+        }
+
+        // 割草機移動控制
+        let vx = 0;
+        let vy = 0;
+        if (game.keys.up) vy -= 1;
+        if (game.keys.down) vy += 1;
+        if (game.keys.left) vx -= 1;
+        if (game.keys.right) vx += 1;
+
+        if (vx !== 0 || vy !== 0) {
+            const len = Math.hypot(vx, vy);
+            vx /= len;
+            vy /= len;
+
+            game.player.x += vx * game.player.speed * dt;
+            game.player.y += vy * game.player.speed * dt;
+
+            // 平滑旋轉車頭方向
+            const targetAngle = Math.atan2(vy, vx);
+            let diff = targetAngle - game.player.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            game.player.angle += diff * Math.min(1, dt * 16);
+
+            // 草地邊界限制
+            const fieldW = game.cols * game.tileSize;
+            const fieldH = game.rows * game.tileSize;
+            const minX = game.offsetX + game.player.radius;
+            const maxX = game.offsetX + fieldW - game.player.radius;
+            const minY = game.offsetY + game.player.radius;
+            const maxY = game.offsetY + fieldH - game.player.radius;
+
+            game.player.x = Math.max(minX, Math.min(maxX, game.player.x));
+            game.player.y = Math.max(minY, Math.min(maxY, game.player.y));
+
+            // 障礙物平滑碰撞阻擋
+            const bumped = resolveCircleObstacleCollision(game.player, game.player.radius * 0.92);
+            if (bumped) {
+                sound.playBump();
+            }
+
+            // 檢查割草機覆蓋到的草地格（中心＋周邊取樣點，除草手感更流暢）
+            const rCheck = game.player.radius * 0.65;
+            const samplePoints = [
+                [game.player.x, game.player.y],
+                [game.player.x + rCheck, game.player.y],
+                [game.player.x - rCheck, game.player.y],
+                [game.player.x, game.player.y + rCheck],
+                [game.player.x, game.player.y - rCheck]
+            ];
+            for (const [sx, sy] of samplePoints) {
+                const c = Math.floor((sx - game.offsetX) / game.tileSize);
+                const r = Math.floor((sy - game.offsetY) / game.tileSize);
+                mowTile(r, c, true);
+            }
+        }
+
+        // 動態補充小蟲（維持場上 4~5 隻，確保高關卡目標數也能順利抓完）
+        const desiredBugs = game.bugsCaught < game.bugTarget ? Math.min(5, Math.max(3, game.bugTarget - game.bugsCaught)) : 2;
+        if (game.bugs.length < desiredBugs) {
+            game.bugSpawnTimer -= dt;
+            if (game.bugSpawnTimer <= 0) {
+                spawnBug();
+                game.bugSpawnTimer = 0.45;
+            }
+        }
+
+        // 更新每隻小蟲的移動、轉向與邊界／障礙物反彈
+        const fieldLeft = game.offsetX;
+        const fieldRight = game.offsetX + game.cols * game.tileSize;
+        const fieldTop = game.offsetY;
+        const fieldBottom = game.offsetY + game.rows * game.tileSize;
+
+        for (const bug of game.bugs) {
+            bug.wigglePhase += dt * 16;
+            bug.turnTimer -= dt;
+            if (bug.turnTimer <= 0) {
+                bug.angle += (Math.random() - 0.5) * 1.6;
+                bug.turnTimer = 0.5 + Math.random() * 1.1;
+            }
+
+            const prevX = bug.x;
+            const prevY = bug.y;
+            bug.x += Math.cos(bug.angle) * bug.speed * dt;
+            bug.y += Math.sin(bug.angle) * bug.speed * dt;
+
+            // 草地邊界反彈
+            const pad = bug.radius + 4;
+            if (bug.x < fieldLeft + pad) {
+                bug.x = fieldLeft + pad;
+                bug.angle = Math.PI - bug.angle + (Math.random() - 0.5) * 0.4;
+            } else if (bug.x > fieldRight - pad) {
+                bug.x = fieldRight - pad;
+                bug.angle = Math.PI - bug.angle + (Math.random() - 0.5) * 0.4;
+            }
+
+            if (bug.y < fieldTop + pad) {
+                bug.y = fieldTop + pad;
+                bug.angle = -bug.angle + (Math.random() - 0.5) * 0.4;
+            } else if (bug.y > fieldBottom - pad) {
+                bug.y = fieldBottom - pad;
+                bug.angle = -bug.angle + (Math.random() - 0.5) * 0.4;
+            }
+
+            // 障礙物反彈，避免小蟲藏在石頭或樹樁下
+            if (resolveCircleObstacleCollision(bug, bug.radius + 2)) {
+                bug.x = prevX;
+                bug.y = prevY;
+                bug.angle += Math.PI * (0.65 + Math.random() * 0.7);
+            }
+        }
+
+        // 更新滑鼠懸停目標
+        updateHoverBug();
+        updateHUD();
+    }
+
+    function updateHoverBug() {
+        let found = null;
+        for (let i = game.bugs.length - 1; i >= 0; i--) {
+            const b = game.bugs[i];
+            const hitR = Math.max(18, b.radius + 10);
+            if (Math.hypot(game.mouse.x - b.x, game.mouse.y - b.y) <= hitR) {
+                found = b;
+                break;
+            }
+        }
+        game.mouse.hoverBug = found;
+    }
+
+    // ==========================================
+    // 6. 畫面繪製函式 (Render)
+    // ==========================================
+    function render() {
+        const w = canvas.width / (window.devicePixelRatio || 1);
+        const h = canvas.height / (window.devicePixelRatio || 1);
+
+        ctx.save();
+
+        // 失誤時的畫面微震動
+        if (game.shakeTime > 0) {
+            const intensity = (game.shakeTime / 0.22) * 5;
+            ctx.translate((Math.random() - 0.5) * intensity * 2, (Math.random() - 0.5) * intensity * 2);
+        }
+
+        // 1. 庭院木質／泥土底色
+        ctx.fillStyle = '#bcaaa4';
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. 繪製草地與圍欄邊框
+        drawField();
+
+        // 3. 繪製中間草地障礙物（石頭與樹樁）
+        for (const obs of game.obstacles) {
+            drawObstacle(obs);
+        }
+
+        // 4. 繪製小蟲
+        for (const bug of game.bugs) {
+            drawBug(bug, bug === game.mouse.hoverBug);
+        }
+
+        // 5. 繪製精緻版割草機
+        drawLawnMower(game.player.x, game.player.y, game.player.angle, game.player.radius);
+
+        // 6. 繪製粒子、點空叉叉與浮動文字
+        drawEffects();
+
+        ctx.restore();
+    }
+
+    function drawField() {
+        const ts = game.tileSize;
+        const fieldW = game.cols * ts;
+        const fieldH = game.rows * ts;
+
+        // 庭院石磚外框
+        ctx.fillStyle = '#8d6e63';
+        ctx.beginPath();
+        ctx.roundRect(game.offsetX - 8, game.offsetY - 8, fieldW + 16, fieldH + 16, 12);
+        ctx.fill();
+
+        for (let r = 0; r < game.rows; r++) {
+            for (let c = 0; c < game.cols; c++) {
+                const x = game.offsetX + c * ts;
+                const y = game.offsetY + r * ts;
+                const isStripe = (r + c) % 2 === 0;
+
+                if (game.grid[r][c] || (game.obstacleGrid[r] && game.obstacleGrid[r][c])) {
+                    // 已修剪的淺綠色條紋草皮
+                    ctx.fillStyle = isStripe ? '#aed581' : '#9ccc65';
+                    ctx.fillRect(x, y, ts, ts);
+                } else {
+                    // 未修剪的深綠色長草
+                    ctx.fillStyle = isStripe ? '#43a047' : '#388e3c';
+                    ctx.fillRect(x, y, ts, ts);
+
+                    // 微風擺動的草叢葉片
+                    const sway = Math.sin(game.elapsed * 2.6 + r * 0.7 + c * 0.5) * (ts * 0.06);
+                    ctx.strokeStyle = '#66bb6a';
+                    ctx.lineWidth = Math.max(1.4, ts * 0.055);
+                    ctx.lineCap = 'round';
+
+                    const cx = x + ts * 0.5;
+                    const cy = y + ts * 0.65;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - ts * 0.16, cy);
+                    ctx.lineTo(cx - ts * 0.24 + sway, cy - ts * 0.28);
+                    ctx.moveTo(cx, cy + ts * 0.04);
+                    ctx.lineTo(cx + sway, cy - ts * 0.34);
+                    ctx.moveTo(cx + ts * 0.16, cy);
+                    ctx.lineTo(cx + ts * 0.24 + sway, cy - ts * 0.26);
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+
+    function drawObstacle(obs) {
+        const ts = game.tileSize;
+        const cx = game.offsetX + (obs.c + 0.5) * ts;
+        const cy = game.offsetY + (obs.r + 0.5) * ts;
+        const r = ts * 0.42;
+
+        ctx.save();
+        // 陰影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(cx + 2, cy + ts * 0.12, r * 1.02, r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (obs.type === 'rock') {
+            // 庭院大石頭
+            const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r * 1.1);
+            grad.addColorStop(0, '#cfd8dc');
+            grad.addColorStop(0.6, '#90a4ae');
+            grad.addColorStop(1, '#546e7a');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, r * 0.98, r * 0.78, (obs.seed - 0.5) * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#455a64';
+            ctx.lineWidth = Math.max(1.5, ts * 0.04);
+            ctx.stroke();
+
+            // 石頭高光
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(cx - r * 0.28, cy - r * 0.22, r * 0.32, r * 0.16, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            // 庭院木頭樹樁
+            ctx.fillStyle = '#5d4037';
+            ctx.beginPath();
+            ctx.arc(cx, cy + ts * 0.04, r * 0.88, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#3e2723';
+            ctx.lineWidth = Math.max(1.5, ts * 0.045);
+            ctx.stroke();
+
+            // 樹樁頂部年輪切面
+            ctx.fillStyle = '#d7ccc8';
+            ctx.beginPath();
+            ctx.arc(cx, cy - ts * 0.02, r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#a1887f';
+            ctx.lineWidth = Math.max(1, ts * 0.03);
+            ctx.beginPath();
+            ctx.arc(cx, cy - ts * 0.02, r * 0.44, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy - ts * 0.02, r * 0.18, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function drawLawnMower(x, y, angle, r) {
+        const isMoving = game.keys.up || game.keys.down || game.keys.left || game.keys.right;
+        const vib = isMoving ? Math.sin(game.elapsed * 55) * 0.55 : Math.sin(game.elapsed * 18) * 0.2;
+
+        ctx.save();
+        ctx.translate(x, y + vib);
+        ctx.rotate(angle);
+
+        // 1. 柔和地面陰影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.12, r * 0.14, r * 1.48, r * 0.98, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. 後方布質集草袋
+        ctx.fillStyle = '#37474f';
+        ctx.strokeStyle = '#263238';
+        ctx.lineWidth = Math.max(1.2, r * 0.09);
+        ctx.beginPath();
+        ctx.roundRect(-r * 1.56, -r * 0.58, r * 0.78, r * 1.16, [r * 0.32, r * 0.1, r * 0.1, r * 0.32]);
+        ctx.fill();
+        ctx.stroke();
+
+        // 集草袋網格條紋細節
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = Math.max(1, r * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.38, -r * 0.45);
+        ctx.lineTo(-r * 1.38, r * 0.45);
+        ctx.moveTo(-r * 1.16, -r * 0.48);
+        ctx.lineTo(-r * 1.16, r * 0.48);
+        ctx.stroke();
+
+        // 3. 四個立體橡膠輪胎（後輪較大、前輪較小，含輪轂蓋）
+        const wheels = [
+            { wx: -r * 0.62, wy: -r * 0.98, ww: r * 0.58, wh: r * 0.30 },
+            { wx: -r * 0.62, wy:  r * 0.68, ww: r * 0.58, wh: r * 0.30 },
+            { wx:  r * 0.38, wy: -r * 0.92, ww: r * 0.48, wh: r * 0.26 },
+            { wx:  r * 0.38, wy:  r * 0.66, ww: r * 0.48, wh: r * 0.26 }
+        ];
+        for (const w of wheels) {
+            ctx.fillStyle = '#212121';
+            ctx.beginPath();
+            ctx.roundRect(w.wx, w.wy, w.ww, w.wh, r * 0.1);
+            ctx.fill();
+
+            // 輪胎胎紋高光
+            ctx.strokeStyle = '#424242';
+            ctx.lineWidth = Math.max(1, r * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(w.wx + w.ww * 0.33, w.wy + 1);
+            ctx.lineTo(w.wx + w.ww * 0.33, w.wy + w.wh - 1);
+            ctx.moveTo(w.wx + w.ww * 0.66, w.wy + 1);
+            ctx.lineTo(w.wx + w.ww * 0.66, w.wy + w.wh - 1);
+            ctx.stroke();
+
+            // 黃色輪轂裝飾
+            ctx.fillStyle = '#ffca28';
+            ctx.fillRect(w.wx + w.ww * 0.36, w.wy + (w.wy < 0 ? 0 : w.wh - r * 0.07), w.ww * 0.28, r * 0.07);
+        }
+
+        // 4. 右側排草口護板
+        ctx.fillStyle = '#455a64';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.08, r * 0.72, r * 0.48, r * 0.22, r * 0.06);
+        ctx.fill();
+
+        // 5. 前方鍍鉻防撞桿
+        ctx.strokeStyle = '#cfd8dc';
+        ctx.lineWidth = Math.max(1.8, r * 0.11);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(r * 0.88, -r * 0.52);
+        ctx.quadraticCurveTo(r * 1.12, 0, r * 0.88, r * 0.52);
+        ctx.stroke();
+
+        // 6. 流線型烤漆主機身（漸層紅＋白色賽車條紋）
+        const bodyGrad = ctx.createLinearGradient(-r * 0.9, -r * 0.78, r * 0.95, r * 0.78);
+        bodyGrad.addColorStop(0, '#ff5252');
+        bodyGrad.addColorStop(0.5, '#e53935');
+        bodyGrad.addColorStop(1, '#b71c1c');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.86, -r * 0.76, r * 1.82, r * 1.52, [r * 0.26, r * 0.52, r * 0.52, r * 0.26]);
+        ctx.fill();
+
+        // 機身白色運動條紋
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.78, -r * 0.14, r * 1.66, r * 0.28, r * 0.08);
+        ctx.fill();
+
+        // 機身頂部高光與深紅外框
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.72, -r * 0.64, r * 1.50, r * 0.45, r * 0.2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#8e0000';
+        ctx.lineWidth = Math.max(1.5, r * 0.09);
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.86, -r * 0.76, r * 1.82, r * 1.52, [r * 0.26, r * 0.52, r * 0.52, r * 0.26]);
+        ctx.stroke();
+
+        // 7. 前方雙顆暖黃色頭燈
+        ctx.fillStyle = '#fff59d';
+        ctx.strokeStyle = '#f57f17';
+        ctx.lineWidth = Math.max(1, r * 0.06);
+        for (const ly of [-r * 0.44, r * 0.44]) {
+            ctx.beginPath();
+            ctx.ellipse(r * 0.84, ly, r * 0.11, r * 0.16, ly < 0 ? -0.35 : 0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // 8. 中央引擎護蓋與動態旋轉散熱扇
+        const engX = r * 0.08;
+        ctx.fillStyle = '#263238';
+        ctx.beginPath();
+        ctx.arc(engX, 0, r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b0bec5';
+        ctx.lineWidth = Math.max(1.4, r * 0.08);
+        ctx.stroke();
+
+        // 旋轉散熱葉片
+        ctx.save();
+        ctx.translate(engX, 0);
+        ctx.rotate(game.elapsed * (isMoving ? 18 : 7));
+        ctx.strokeStyle = '#78909c';
+        ctx.lineWidth = Math.max(1.2, r * 0.08);
+        for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(r * 0.34, 0);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // 引擎中心黃色拉繩蓋
+        ctx.fillStyle = '#ffca28';
+        ctx.beginPath();
+        ctx.arc(engX, 0, r * 0.17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff8f00';
+        ctx.lineWidth = Math.max(1, r * 0.05);
+        ctx.stroke();
+
+        // 9. 金屬雙管手把與泡棉握把
+        ctx.strokeStyle = '#eceff1';
+        ctx.lineWidth = Math.max(2, r * 0.13);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.72, -r * 0.56);
+        ctx.lineTo(-r * 1.62, -r * 0.66);
+        ctx.lineTo(-r * 1.62, r * 0.66);
+        ctx.lineTo(-r * 0.72, r * 0.56);
+        ctx.stroke();
+
+        // 黑色泡棉握把與紅色安全拉桿
+        ctx.strokeStyle = '#263238';
+        ctx.lineWidth = Math.max(3, r * 0.2);
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.62, -r * 0.52);
+        ctx.lineTo(-r * 1.62, r * 0.52);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ff5252';
+        ctx.lineWidth = Math.max(1.4, r * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.48, -r * 0.44);
+        ctx.lineTo(-r * 1.48, r * 0.44);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawBug(bug, isHovered) {
+        ctx.save();
+        ctx.translate(bug.x, bug.y);
+
+        // 滑鼠懸停時的瞄準光圈
+        if (isHovered && game.state === 'PLAYING') {
+            ctx.strokeStyle = '#fff176';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, bug.radius + 8, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.rotate(bug.angle);
+        const r = bug.radius;
+
+        // 1. 底部陰影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(2, 3, r * 0.95, r * 0.76, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. 六隻擺動小腳
+        ctx.strokeStyle = '#212121';
+        ctx.lineWidth = Math.max(1.2, r * 0.12);
+        ctx.lineCap = 'round';
+        for (let i = -1; i <= 1; i++) {
+            const wiggle = Math.sin(bug.wigglePhase + i * 1.4) * r * 0.18;
+            const lx = i * r * 0.38;
+            ctx.beginPath();
+            ctx.moveTo(lx, -r * 0.55);
+            ctx.lineTo(lx + wiggle, -r * 1.05);
+            ctx.moveTo(lx, r * 0.55);
+            ctx.lineTo(lx - wiggle, r * 1.05);
+            ctx.stroke();
+        }
+
+        // 3. 昆蟲甲殼主體
+        ctx.fillStyle = bug.color;
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.08, 0, r * 0.88, r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#212121';
+        ctx.lineWidth = Math.max(1.2, r * 0.1);
+        ctx.stroke();
+
+        // 翅膀中線
+        ctx.strokeStyle = 'rgba(33, 33, 33, 0.75)';
+        ctx.lineWidth = Math.max(1, r * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.95, 0);
+        ctx.lineTo(r * 0.55, 0);
+        ctx.stroke();
+
+        // 不同種類的花紋與光澤
+        if (bug.type === 'ladybug') {
+            ctx.fillStyle = '#212121';
+            const spots = [
+                [-r * 0.45, -r * 0.30, r * 0.16],
+                [-r * 0.45,  r * 0.30, r * 0.16],
+                [ r * 0.05, -r * 0.34, r * 0.15],
+                [ r * 0.05,  r * 0.34, r * 0.15],
+                [-r * 0.18, -r * 0.14, r * 0.11],
+                [-r * 0.18,  r * 0.14, r * 0.11]
+            ];
+            for (const [sx, sy, sr] of spots) {
+                ctx.beginPath();
+                ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else if (bug.type === 'beetle') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.18, -r * 0.28, r * 0.42, r * 0.16, -0.18, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#90caf9';
+            ctx.beginPath();
+            ctx.arc(-r * 0.34, -r * 0.28, r * 0.15, 0, Math.PI * 2);
+            ctx.arc(-r * 0.34,  r * 0.28, r * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 甲殼立體反光
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.08, -r * 0.32, r * 0.28, r * 0.12, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. 頭部、眼睛與觸角
+        ctx.fillStyle = '#212121';
+        ctx.beginPath();
+        ctx.arc(r * 0.68, 0, r * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(r * 0.80, -r * 0.17, Math.max(1.5, r * 0.13), 0, Math.PI * 2);
+        ctx.arc(r * 0.80,  r * 0.17, Math.max(1.5, r * 0.13), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.arc(r * 0.84, -r * 0.17, Math.max(0.8, r * 0.065), 0, Math.PI * 2);
+        ctx.arc(r * 0.84,  r * 0.17, Math.max(0.8, r * 0.065), 0, Math.PI * 2);
+        ctx.fill();
+
+        const antWiggle = Math.sin(bug.wigglePhase * 0.8) * r * 0.1;
+        ctx.strokeStyle = '#212121';
+        ctx.lineWidth = Math.max(1, r * 0.09);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.92, -r * 0.14);
+        ctx.quadraticCurveTo(r * 1.18, -r * 0.32 + antWiggle, r * 1.32, -r * 0.44 + antWiggle);
+        ctx.moveTo(r * 0.92, r * 0.14);
+        ctx.quadraticCurveTo(r * 1.18, r * 0.32 - antWiggle, r * 1.32, r * 0.44 - antWiggle);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawEffects() {
+        // 割草與抓蟲粒子
+        for (const p of game.particles) {
+            const alpha = Math.max(0, p.life / p.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            if (p.shape === 'leaf') {
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.vx * 0.05);
+                ctx.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+            } else {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // 點空失誤時的紅色擴散圓圈與叉叉
+        for (const me of game.missEffects) {
+            const progress = 1 - me.life / me.maxLife;
+            const alpha = Math.max(0, me.life / me.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#e53935';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(me.x, me.y, 10 + progress * 22, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const crossSize = 8;
+            ctx.beginPath();
+            ctx.moveTo(me.x - crossSize, me.y - crossSize);
+            ctx.lineTo(me.x + crossSize, me.y + crossSize);
+            ctx.moveTo(me.x + crossSize, me.y - crossSize);
+            ctx.lineTo(me.x - crossSize, me.y + crossSize);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 浮動提示文字
+        for (const ft of game.floatingTexts) {
+            const alpha = Math.max(0, ft.life / ft.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = 'bold 17px "PingFang TC", "Microsoft JhengHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.lineWidth = 4;
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+        }
+    }
+
+    // ==========================================
+    // 7. 玩家互動（滑鼠抓蟲、鍵盤、觸控按鈕、彈窗控制）
+    // ==========================================
+    function getCanvasCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: clientX - rect.left,
+            y: clientY - rect.top
+        };
+    }
+
+    function handleCanvasClick(clientX, clientY) {
+        if (game.state !== 'PLAYING') return;
+        sound.init();
+
+        const pos = getCanvasCoords(clientX, clientY);
+        let caughtIndex = -1;
+
+        for (let i = game.bugs.length - 1; i >= 0; i--) {
+            const bug = game.bugs[i];
+            const hitRadius = Math.max(18, bug.radius + 10);
+            if (Math.hypot(pos.x - bug.x, pos.y - bug.y) <= hitRadius) {
+                caughtIndex = i;
+                break;
+            }
+        }
+
+        if (caughtIndex !== -1) {
+            const caught = game.bugs.splice(caughtIndex, 1)[0];
+            game.bugsCaught++;
+            sound.playCatchBug();
+            spawnCatchParticles(caught.x, caught.y, caught.color);
+            addFloatingText(caught.x, caught.y - 12, `抓到了! (${game.bugsCaught}/${game.bugTarget})`, '#2e7d32');
+            updateHUD();
+            checkWinCondition();
+        } else {
+            // 點空失誤判定
+            game.misses++;
+            game.shakeTime = 0.22;
+            sound.playMiss();
+            game.missEffects.push({
+                x: pos.x,
+                y: pos.y,
+                life: 0.45,
+                maxLife: 0.45
+            });
+            addFloatingText(pos.x, pos.y - 14, `失誤! (${game.misses}/${MAX_MISSES})`, '#d32f2f');
+            updateHUD();
+
+            if (game.misses > MAX_MISSES) {
+                triggerLose('MISS');
+            }
+        }
+    }
+
+    // 滑鼠與觸控點擊畫布抓蟲
+    canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleCanvasClick(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+        const pos = getCanvasCoords(e.clientX, e.clientY);
+        game.mouse.x = pos.x;
+        game.mouse.y = pos.y;
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+        game.mouse.x = -999;
+        game.mouse.y = -999;
+        game.mouse.hoverBug = null;
+    });
+
+    // 鍵盤方向鍵 / WASD 控制
+    function setKeyState(code, isDown) {
+        if (code === 'ArrowUp' || code === 'KeyW') game.keys.up = isDown;
+        if (code === 'ArrowDown' || code === 'KeyS') game.keys.down = isDown;
+        if (code === 'ArrowLeft' || code === 'KeyA') game.keys.left = isDown;
+        if (code === 'ArrowRight' || code === 'KeyD') game.keys.right = isDown;
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+        }
+        setKeyState(e.code, true);
+    });
+
+    window.addEventListener('keyup', (e) => {
+        setKeyState(e.code, false);
+    });
+
+    window.addEventListener('blur', () => {
+        game.keys.up = false;
+        game.keys.down = false;
+        game.keys.left = false;
+        game.keys.right = false;
+    });
+
+    // 行動裝置虛擬方向鍵綁定
+    const dpadMap = [
+        ['btn-up', 'up'],
+        ['btn-down', 'down'],
+        ['btn-left', 'left'],
+        ['btn-right', 'right']
+    ];
+    for (const [id, dir] of dpadMap) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        const press = (e) => {
+            e.preventDefault();
+            sound.init();
+            game.keys[dir] = true;
+            btn.classList.add('active');
+        };
+        const release = (e) => {
+            e.preventDefault();
+            game.keys[dir] = false;
+            btn.classList.remove('active');
+        };
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('pointerleave', release);
+    }
+
+    // 開始遊戲、下一關、重試、重新開始與音效開關按鈕
+    startBtn.addEventListener('click', () => {
+        sound.init();
+        startOverlay.classList.add('hidden');
+        initLevel(1);
+        game.state = 'PLAYING';
+    });
+
+    nextLevelBtn.addEventListener('click', () => {
+        sound.init();
+        winOverlay.classList.add('hidden');
+        initLevel(game.level + 1);
+        game.state = 'PLAYING';
+    });
+
+    retryBtn.addEventListener('click', () => {
+        sound.init();
+        loseOverlay.classList.add('hidden');
+        initLevel(game.level);
+        game.state = 'PLAYING';
+    });
+
+    restartBtn.addEventListener('click', () => {
+        sound.init();
+        loseOverlay.classList.add('hidden');
+        initLevel(1);
+        game.state = 'PLAYING';
+    });
+
+    soundBtn.addEventListener('click', () => {
+        const enabled = sound.toggle();
+        soundIcon.textContent = enabled ? '🔊' : '🔇';
+        soundText.textContent = enabled ? '音效開' : '音效關';
+        soundBtn.classList.toggle('muted', !enabled);
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // ==========================================
+    // 8. 主動畫迴圈啟動
+    // ==========================================
+    initLevel(1);
+
+    let lastTime = performance.now();
+    function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    requestAnimationFrame(gameLoop);
+});
+</script>
+</body>
+</html>
